@@ -1,0 +1,172 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TechShop.Data;
+using TechShop.Models;
+using TechShop.DTOs;
+
+namespace TechShop.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    [Authorize(Roles = "Admin")]
+    public class AdminController : ControllerBase
+    {
+        private readonly ILogger<AdminController> _logger;
+        private readonly UserManager<IdentityUser> _userManager;
+        private readonly AuthDbContext _db;
+
+        public AdminController(
+            ILogger<AdminController> logger,
+            UserManager<IdentityUser> userManager,
+            AuthDbContext db)
+        {
+            _logger = logger;
+            _userManager = userManager;
+            _db = db;
+        }
+
+        [HttpGet("Customers")]
+        public async Task<IActionResult> GetCustomers()
+        {
+            var customers = await _db.Customers
+                .AsNoTracking()
+                .OrderBy(c => c.Id)
+                .Select(c => new
+                {
+                    c.Id,
+                    c.Email
+                })
+                .ToListAsync();
+
+            return Ok(customers);
+        }
+
+        [HttpGet("Products")]
+        public async Task<IActionResult> GetProducts()
+        {
+            var products = await _db.Products
+                .AsNoTracking()
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Name,
+                    p.Price,
+                    p.Quantity,
+                    p.IsAvailable
+                })
+                .ToListAsync();
+            return Ok(products);
+        }
+
+        [HttpGet("Orders")]
+        public async Task<IActionResult> GetOrders()
+        {
+            var orders = await _db.Orders
+                .AsNoTracking()
+                .ToListAsync();
+            return Ok(orders);
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPatch("Order{id}/Delivered")]
+        public async Task<IActionResult> UpdateDelivered(int id, [FromBody] bool isDelivered)
+        {
+            var order = await _db.Orders.FindAsync(id);
+            if (order == null) return NotFound("Order not found");
+            if (order.IsDelivered && !isDelivered) return BadRequest("Delivered order cannot be reverted to not delivered");
+            if (order.IsDelivered && isDelivered) return Ok("Order already delivered");
+
+            if (!order.IsDelivered && isDelivered)
+            {
+                order.IsDelivered = true;
+                await _db.SaveChangesAsync();
+                return Ok("Order marked as delivered");
+            }
+
+            return BadRequest("You can only change status from false to true");
+        }
+
+        [HttpPost("CreateProduct")]
+        public async Task<IActionResult> PostProduct(ProductDto dto)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            var product = new Product
+            {
+                Name = dto.Name,
+                Quantity = dto.Quantity,
+                IsAvailable = dto.IsAvailable,
+                Price = dto.Price
+            };
+
+            _db.Products.Add(product);
+            await _db.SaveChangesAsync();
+
+            return Ok("Product created");
+        }
+
+        [HttpPatch("{id}/name")]
+        public async Task<IActionResult> UpdateName(int id, [FromBody] string name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name.Length < 3 || name.Length > 100) return BadRequest("Name must be between 3 and 100 characters");
+
+            var product = await _db.Products.FindAsync(id);
+            if (product == null) return NotFound();
+
+            product.Name = name;
+            await _db.SaveChangesAsync();
+            return Ok(product);
+        }
+
+        [HttpPatch("{id}/quantity")]
+        public async Task<IActionResult> UpdateQuantity(int id, int quantity)
+        {
+            if (quantity < 0 || quantity > 1000) return BadRequest("Quantity must be between 0 and 1000");
+
+            var product = await _db.Products.FindAsync(id);
+            if (product == null) return NotFound();
+
+            product.Quantity = quantity;
+            product.IsAvailable = quantity > 0;
+
+            await _db.SaveChangesAsync();
+            return Ok(product);
+        }
+
+        [HttpPatch("{id}/availability")]
+        public async Task<IActionResult> UpdateAvailability(int id, bool isAvailable)
+        {
+            var product = await _db.Products.FindAsync(id);
+            if (product == null) return NotFound();
+
+            product.IsAvailable = isAvailable;
+            await _db.SaveChangesAsync();
+            return Ok(product);
+        }
+
+        [HttpPatch("{id}/price")]
+        public async Task<IActionResult> UpdatePrice(int id, decimal price)
+        {
+            if (price < 0.01m || price > 999999m) return BadRequest("Invalid price");
+
+            var product = await _db.Products.FindAsync(id);
+            if (product == null) return NotFound();
+
+            product.Price = price;
+            await _db.SaveChangesAsync();
+            return Ok(product);
+        }
+
+        [HttpDelete("{id}/delete")]
+        public async Task<IActionResult> DeleteProduct(int id) {
+            var product = await _db.Products.FindAsync(id);
+            if (product == null) return NotFound();
+
+            _db.Products.Remove(product);
+            await _db.SaveChangesAsync();
+            return Ok("Product deleted");
+        }
+    }
+}
