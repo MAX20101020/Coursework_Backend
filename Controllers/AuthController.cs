@@ -14,19 +14,16 @@ namespace TechShop.Controllers
     [ApiController]
     public class AuthController : ControllerBase
     {
-        private readonly ILogger<AuthController> _logger;
 
         private readonly UserManager<IdentityUser> _userManager;
         private readonly ITokenService _tokenService;
         private readonly AuthDbContext _db;
 
         public AuthController(
-            ILogger<AuthController> logger,
             UserManager<IdentityUser> userManager,
             ITokenService tokenService,
             AuthDbContext db)
         {
-            _logger = logger;
             _userManager = userManager;
             _tokenService = tokenService;
             _db = db;

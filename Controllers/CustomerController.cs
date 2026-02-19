@@ -15,26 +15,36 @@ namespace TechShop.Controllers
     [Authorize(Roles = "Customer")]
     public class CustomerController : ControllerBase
     {
-        private readonly ILogger<CustomerController> _logger;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly AuthDbContext _db;
 
         public CustomerController(
-            ILogger<CustomerController> logger,
             UserManager<IdentityUser> userManager,
             AuthDbContext db)
         {
-            _logger = logger;
             _userManager = userManager;
             _db = db;
         }
 
         [HttpGet("Products")]
-        public async Task<IActionResult> GetProducts()
+        public async Task<IActionResult> GetProducts([FromQuery] string? search)
         {
-            var products = await _db.Products
-                .AsNoTracking()
-                .Where(p => p.IsAvailable)
+            var q = _db.Products.AsNoTracking();
+
+            // только доступные
+            q = q.Where(p => p.IsAvailable && p.Quantity > 0);
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var s = search.Trim();
+
+                q = q.Where(p =>
+                    EF.Functions.Like(p.Name, $"{s}%")
+                );
+            }
+
+            var products = await q
+                .OrderBy(p => p.Name)
                 .Select(p => new
                 {
                     p.Id,

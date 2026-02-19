@@ -85,6 +85,17 @@ builder.Services.Configure<IdentityOptions>(options =>
 builder.Services.AddScoped<ITokenService, TokenService>();
 
 builder.Services.AddControllers();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("TecShopFront", policy =>
+        policy.WithOrigins("http://127.0.0.1:5500", "http://localhost:5500")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials() // можно убрать, если не используешь cookies
+    );
+});
+
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -99,6 +110,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseCors("TecShopFront");
 app.UseHttpsRedirection();
 
 app.UseAuthentication();

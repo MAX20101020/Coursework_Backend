@@ -13,16 +13,13 @@ namespace TechShop.Controllers
     [Authorize(Roles = "Admin")]
     public class AdminController : ControllerBase
     {
-        private readonly ILogger<AdminController> _logger;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly AuthDbContext _db;
 
         public AdminController(
-            ILogger<AdminController> logger,
             UserManager<IdentityUser> userManager,
             AuthDbContext db)
         {
-            _logger = logger;
             _userManager = userManager;
             _db = db;
         }
@@ -44,10 +41,21 @@ namespace TechShop.Controllers
         }
 
         [HttpGet("Products")]
-        public async Task<IActionResult> GetProducts()
+        public async Task<IActionResult> GetProducts([FromQuery] string? search)
         {
-            var products = await _db.Products
-                .AsNoTracking()
+            var q = _db.Products.AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var s = search.Trim();
+
+                q = q.Where(p =>
+                    EF.Functions.Like(p.Name, $"{s}%")
+                );
+            }
+
+            var products = await q
+                .OrderBy(p => p.Id)
                 .Select(p => new
                 {
                     p.Id,
@@ -57,6 +65,7 @@ namespace TechShop.Controllers
                     p.IsAvailable
                 })
                 .ToListAsync();
+
             return Ok(products);
         }
 
