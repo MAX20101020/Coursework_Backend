@@ -12,8 +12,8 @@ using TechShop.Data;
 namespace TechShop.Migrations
 {
     [DbContext(typeof(AuthDbContext))]
-    [Migration("20260131175056_InitialIdentity")]
-    partial class InitialIdentity
+    [Migration("20260402073240_InitialMig")]
+    partial class InitialMig
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -338,6 +338,10 @@ namespace TechShop.Migrations
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 

@@ -41,28 +41,47 @@ namespace TechShop.Controllers
         }
 
         [HttpGet("Products")]
-        public async Task<IActionResult> GetProducts([FromQuery] string? search)
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> GetAdminProducts([FromQuery] ProductFilterRequest filter)
         {
             var q = _db.Products.AsNoTracking();
 
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                var s = search.Trim();
+            if (filter.Availability == "available")
+                q = q.Where(p => p.IsAvailable);
+            else if (filter.Availability == "unavailable")
+                q = q.Where(p => !p.IsAvailable);
 
-                q = q.Where(p =>
-                    EF.Functions.Like(p.Name, $"{s}%")
-                );
+            if (!string.IsNullOrWhiteSpace(filter.Search))
+            {
+                var s = filter.Search.Trim();
+                q = q.Where(p => EF.Functions.Like(p.Name, $"{s}%"));
             }
 
+            if (!string.IsNullOrWhiteSpace(filter.Types))
+            {
+                var typeList = filter.Types.Split(',').Select(t => t.Trim().ToLower()).ToList();
+                q = q.Where(p => typeList.Contains(p.Type.ToLower()));
+            }
+
+            if (filter.MinPrice.HasValue) q = q.Where(p => p.Price >= filter.MinPrice.Value);
+            if (filter.MaxPrice.HasValue) q = q.Where(p => p.Price <= filter.MaxPrice.Value);
+
+            if (filter.SortOrder == "desc")
+                q = q.OrderByDescending(p => p.Price);
+            else if (filter.SortOrder == "asc")
+                q = q.OrderBy(p => p.Price);
+            else
+                q = q.OrderBy(p => p.Name);
+
             var products = await q
-                .OrderBy(p => p.Id)
                 .Select(p => new
                 {
                     p.Id,
                     p.Name,
                     p.Price,
                     p.Quantity,
-                    p.IsAvailable
+                    p.IsAvailable,
+                    p.Type
                 })
                 .ToListAsync();
 
@@ -102,12 +121,18 @@ namespace TechShop.Controllers
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
+            var allowedTypes = new[] {"phone", "tablet", "laptop", "earphones","headphone", "mouse", "keyboard", "TV"};
+
+            if (!allowedTypes.Contains(dto.Type))
+                return BadRequest("Invalid product type");
+
             var product = new Product
             {
                 Name = dto.Name,
                 Quantity = dto.Quantity,
                 IsAvailable = dto.IsAvailable,
-                Price = dto.Price
+                Price = dto.Price,
+                Type = dto.Type
             };
 
             _db.Products.Add(product);

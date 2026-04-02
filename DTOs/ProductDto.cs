@@ -20,5 +20,8 @@ namespace TechShop.DTOs
         [Column(TypeName = "decimal(18,2)")]
         [Range(0.01, 999999)]
         public decimal Price { get; set; } = 1;
+
+        [Required]
+        public string Type { get; set; } = "phone";
     }
 }

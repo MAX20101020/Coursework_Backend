@@ -24,6 +24,8 @@ namespace TechShop.Models
         [Range(0.01, 999999)]
         public decimal Price { get; set; } = 1;
 
+        public string Type { get; set; } = "phone";
+
         public List<OrderItem> OrderItems { get; set; } = new();
     }
 }

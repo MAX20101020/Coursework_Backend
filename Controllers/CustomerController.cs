@@ -27,30 +27,41 @@ namespace TechShop.Controllers
         }
 
         [HttpGet("Products")]
-        public async Task<IActionResult> GetProducts([FromQuery] string? search)
+        public async Task<IActionResult> GetProducts([FromQuery] ProductFilterRequest filter)
         {
             var q = _db.Products.AsNoTracking();
-
-            // только доступные
             q = q.Where(p => p.IsAvailable && p.Quantity > 0);
 
-            if (!string.IsNullOrWhiteSpace(search))
+            if (!string.IsNullOrWhiteSpace(filter.Search))
             {
-                var s = search.Trim();
-
-                q = q.Where(p =>
-                    EF.Functions.Like(p.Name, $"{s}%")
-                );
+                var s = filter.Search.Trim();
+                q = q.Where(p => EF.Functions.Like(p.Name, $"{s}%"));
             }
 
+            if (!string.IsNullOrWhiteSpace(filter.Types))
+            {
+                var typeList = filter.Types.Split(',').Select(t => t.Trim().ToLower()).ToList();
+                q = q.Where(p => typeList.Contains(p.Type.ToLower()));
+            }
+
+            if (filter.MinPrice.HasValue) q = q.Where(p => p.Price >= filter.MinPrice.Value);
+            if (filter.MaxPrice.HasValue) q = q.Where(p => p.Price <= filter.MaxPrice.Value);
+
+            if (filter.SortOrder == "desc")
+                q = q.OrderByDescending(p => p.Price);
+            else if (filter.SortOrder == "asc")
+                q = q.OrderBy(p => p.Price);
+            else
+                q = q.OrderBy(p => p.Name);
+
             var products = await q
-                .OrderBy(p => p.Name)
                 .Select(p => new
                 {
                     p.Id,
                     p.Name,
                     p.Price,
-                    p.Quantity
+                    p.Quantity,
+                    p.Type
                 })
                 .ToListAsync();
 
@@ -203,6 +214,53 @@ namespace TechShop.Controllers
             if (order == null) return NotFound("Order not found");
 
             return Ok(order);
+        }
+
+        [HttpDelete("orders/{id}")]
+        public async Task<IActionResult> DeleteMyOrder(int id)
+        {
+            var identityUser = await _userManager.GetUserAsync(User);
+            if (identityUser == null) return Unauthorized("User not found");
+
+            var email = identityUser.Email ?? identityUser.UserName;
+            var customerId = await _db.Customers
+                .Where(c => c.Email == email)
+                .Select(c => c.Id)
+                .SingleOrDefaultAsync();
+
+            var order = await _db.Orders
+                .Include(o => o.Items)
+                .ThenInclude(i => i.Product)
+                .FirstOrDefaultAsync(o => o.Id == id && o.CustomerId == customerId);
+
+            if (order == null) return NotFound("Order not found");
+
+            await using var tx = await _db.Database.BeginTransactionAsync();
+            try
+            {
+                if (!order.IsDelivered)
+                {
+                    foreach (var item in order.Items)
+                    {
+                        if (item.Product != null)
+                        {
+                            item.Product.Quantity += item.Quantity;
+                            item.Product.IsAvailable = true;
+                        }
+                    }
+                }
+
+                _db.Orders.Remove(order);
+                await _db.SaveChangesAsync();
+                await tx.CommitAsync();
+
+                return Ok(new { Message = order.IsDelivered ? "Order deleted (delivered)" : "Order cancelled and products returned" });
+            }
+            catch (Exception)
+            {
+                await tx.RollbackAsync();
+                return StatusCode(500, "Error during deletion");
+            }
         }
     }
 }
