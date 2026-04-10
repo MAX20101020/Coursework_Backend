@@ -23,5 +23,7 @@ namespace TechShop.DTOs
 
         [Required]
         public string Type { get; set; } = "phone";
+
+        public string Info { get; set; } = "Інформації немає";
     }
 }

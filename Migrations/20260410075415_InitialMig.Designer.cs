@@ -12,7 +12,7 @@ using TechShop.Data;
 namespace TechShop.Migrations
 {
     [DbContext(typeof(AuthDbContext))]
-    [Migration("20260402073240_InitialMig")]
+    [Migration("20260410075415_InitialMig")]
     partial class InitialMig
     {
         /// <inheritdoc />
@@ -324,6 +324,10 @@ namespace TechShop.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Info")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsAvailable")
                         .HasColumnType("bit");

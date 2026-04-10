@@ -25,6 +25,7 @@ namespace TechShop.Models
         public decimal Price { get; set; } = 1;
 
         public string Type { get; set; } = "phone";
+        public string Info { get; set; } = "Інформації немає";
 
         public List<OrderItem> OrderItems { get; set; } = new();
     }

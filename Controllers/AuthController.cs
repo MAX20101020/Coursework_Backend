@@ -105,7 +105,6 @@ namespace TechShop.Controllers
                 var isPasswordValid = await _userManager.CheckPasswordAsync(identityUser, loginDto.Password);
                 if (isPasswordValid)
                 {
-                    //Create token along with claims with roles
                     var roles = await _userManager.GetRolesAsync(identityUser);
                     if (roles != null && roles.Count > 0)
                     {
